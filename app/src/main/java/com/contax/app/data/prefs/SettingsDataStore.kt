@@ -29,6 +29,7 @@ class SettingsDataStore(private val context: Context) {
         val SCHEDULE_MODE = stringPreferencesKey("schedule_mode")
         val SCHEDULE_HOUR = intPreferencesKey("schedule_hour")
         val AUTO_FORMAT = stringPreferencesKey("auto_format")
+        val DEVICE_KEY_ENABLED = booleanPreferencesKey("device_key_enabled")
         val LAST_AUTO = longPreferencesKey("last_auto_backup")
         val FIRST_LOCALE_APPLIED = booleanPreferencesKey("first_locale_applied")
     }
@@ -44,6 +45,7 @@ class SettingsDataStore(private val context: Context) {
             scheduleMode = p[K.SCHEDULE_MODE]?.let { runCatching { ScheduleMode.valueOf(it) }.getOrNull() } ?: ScheduleMode.OFF,
             scheduleHour = p[K.SCHEDULE_HOUR] ?: 9,
             autoFormat = p[K.AUTO_FORMAT]?.let { runCatching { BackupFormat.valueOf(it) }.getOrNull() } ?: BackupFormat.VCF,
+            deviceKeyEnabled = p[K.DEVICE_KEY_ENABLED] ?: true,
             lastAutoBackupAt = p[K.LAST_AUTO]
         )
     }
@@ -73,4 +75,7 @@ class SettingsDataStore(private val context: Context) {
         }
     }
     suspend fun setLastAutoBackupAt(ts: Long) = context.dataStore.edit { it[K.LAST_AUTO] = ts }
+
+    /** امکان انتخاب «کلید دستگاه» هنگام ساخت بکاپ (پیش‌فرض روشن) */
+    suspend fun setDeviceKeyEnabled(v: Boolean) = context.dataStore.edit { it[K.DEVICE_KEY_ENABLED] = v }
 }

@@ -37,8 +37,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -60,6 +58,7 @@ import com.contax.app.ui.common.ConfirmDialog
 import com.contax.app.ui.common.ContactAvatar
 import com.contax.app.ui.common.SectionHeader
 import com.contax.app.ui.common.SourceBadge
+import com.contax.app.ui.common.WaveHeader
 import com.contax.app.ui.common.showToast
 import com.contax.app.ui.common.sourceLabel
 import com.contax.app.util.Fa
@@ -92,16 +91,10 @@ fun ToolsScreen(vm: ToolsViewModel = viewModel()) {
     var showMergeAll by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            title = { Text(stringResource(R.string.tools_title), fontWeight = FontWeight.Bold) },
-            actions = {
-                Icon(
-                    Icons.Rounded.AutoFixHigh, contentDescription = null,
-                    modifier = Modifier.padding(end = 16.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
+        WaveHeader(
+            title = stringResource(R.string.tools_title),
+            subtitle = Fa.num(stats.total) + " " + stringResource(R.string.contacts_count_label),
+            icon = Icons.Rounded.AutoFixHigh
         )
 
         Column(
@@ -123,15 +116,15 @@ fun ToolsScreen(vm: ToolsViewModel = viewModel()) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         StatBadge(
                             modifier = Modifier.weight(1f),
-                            icon = { Icon(Icons.Rounded.People, contentDescription = null, tint = Color(0xFF1565C0)) },
-                            bg = Color(0xFFE3F2FD),
+                            icon = { Icon(Icons.Rounded.People, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                            bg = MaterialTheme.colorScheme.primaryContainer,
                             value = Fa.num(stats.total),
                             label = stringResource(R.string.stats_total)
                         )
                         StatBadge(
                             modifier = Modifier.weight(1f),
-                            icon = { Icon(Icons.Rounded.Favorite, contentDescription = null, tint = Color(0xFFC2185B)) },
-                            bg = Color(0xFFFCE4EC),
+                            icon = { Icon(Icons.Rounded.Favorite, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                            bg = MaterialTheme.colorScheme.errorContainer,
                             value = Fa.num(stats.favorites),
                             label = stringResource(R.string.stats_favorites)
                         )
@@ -294,7 +287,7 @@ private fun DuplicateGroupCard(group: DuplicateGroup, onMerge: () -> Unit) {
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Surface(color = if (group.reason == DuplicateGroup.Reason.PHONE) Color(0xFFE3F2FD) else Color(0xFFFFF3E0), shape = RoundedCornerShape(6.dp)) {
+                Surface(color = if (group.reason == DuplicateGroup.Reason.PHONE) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(6.dp)) {
                     Text(
                         stringResource(if (group.reason == DuplicateGroup.Reason.PHONE) R.string.reason_phone else R.string.reason_name),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),

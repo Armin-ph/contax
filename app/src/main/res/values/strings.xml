@@ -9,6 +9,7 @@
     <string name="tab_settings">تنظیمات</string>
 
     <string name="contacts_title">مخاطبین</string>
+    <string name="contacts_subtitle">مدیریت مخاطبین شما</string>
     <string name="search_hint">جستجوی نام، شماره، ایمیل…</string>
     <string name="filter_all">همه</string>
     <string name="source_device">دستگاه</string>
@@ -100,6 +101,7 @@
     <string name="enc_password">گذرواژه</string>
     <string name="password">گذرواژه</string>
     <string name="password_hint">حداقل ۴ کاراکتر</string>
+    <string name="enc_device_warning">این بکاپ فقط روی همین گوشی قابل بازیابی است و روی گوشی دیگر باز نمی‌شود. برای انتقال به گوشی دیگر، «گذرواژه» را انتخاب کنید.</string>
     <string name="backup_done">بکاپ با موفقیت ایجاد شد</string>
     <string name="backup_failed">ایجاد بکاپ ناموفق بود</string>
     <string name="no_contacts_to_backup">مخاطبی برای بکاپ وجود ندارد</string>
@@ -114,6 +116,7 @@
     <string name="restore_from_file">انتخاب فایل بکاپ…</string>
     <string name="restore_encrypted">این بکاپ رمزگذاری شده است؛ گذرواژه را وارد کنید:</string>
     <string name="wrong_password">گذرواژه نادرست است</string>
+    <string name="enc_device_unavailable">این بکاپ با کلید دستگاه دیگری رمز شده و روی این گوشی قابل بازیابی نیست</string>
     <string name="restore_conflict">برخورد با مخاطبین موجود</string>
     <string name="conflict_skip">رد کردن شماره‌های تکراری</string>
     <string name="conflict_dup">افزودن به‌عنوان مخاطب جدید</string>
@@ -163,6 +166,7 @@
     <string name="import_failed">خواندن فایل ناموفق بود</string>
 
     <string name="settings_title">تنظیمات</string>
+    <string name="settings_subtitle">تنظیمات برنامه</string>
     <string name="appearance">ظاهر و زبان</string>
     <string name="language">زبان</string>
     <string name="theme">تم</string>
@@ -184,6 +188,10 @@
     <string name="fingerprint">باز کردن با اثر انگشت</string>
     <string name="fingerprint_unavailable">حسگر بیومتریک در این دستگاه در دسترس نیست</string>
     <string name="lock_now">قفل کردن اکنون</string>
+
+    <string name="backup_settings">بکاپ</string>
+    <string name="device_key_encryption">رمزگذاری با کلید دستگاه</string>
+    <string name="device_key_encryption_sub">بکاپ‌های رمزشده با کلید دستگاه فقط روی همین گوشی باز می‌شوند. با خاموش‌کردن این گزینه، «کلید دستگاه» هنگام ساخت بکاپ نمایش داده نمی‌شود.</string>
 
     <string name="about">درباره</string>
     <string name="version">نسخه</string>

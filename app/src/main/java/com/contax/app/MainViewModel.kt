@@ -126,6 +126,8 @@ class MainViewModel(app: Application, initial: SettingsData) : AndroidViewModel(
 
     fun setUpdateCheckEnabled(v: Boolean) = viewModelScope.launch { prefs.setUpdateCheckEnabled(v) }
 
+    fun setDeviceKeyEnabled(v: Boolean) = viewModelScope.launch { prefs.setDeviceKeyEnabled(v) }
+
     fun setLockEnabled(v: Boolean) = viewModelScope.launch { prefs.setLockEnabled(v) }
 
     fun setFingerprint(v: Boolean) = viewModelScope.launch {

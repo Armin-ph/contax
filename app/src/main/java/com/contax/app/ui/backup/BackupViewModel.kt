@@ -146,11 +146,33 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun pickBackup(info: BackupInfo) {
-        if (info.encrypted) {
+        // فقط بکاپ‌های رمزشده با «گذرواژه» به مرحلهٔ ورود رمز می‌روند؛
+        // بکاپ «کلید دستگاه» رمز ندارد و مستقیم با کلید Keystore باز می‌شود
+        if (info.encryption == EncryptionType.PASSWORD) {
             restoreStep.value = RestoreStep.Password(info)
         } else {
             loadPreview(info, null)
         }
+    }
+
+    /**
+     * فایل رمزشدهٔ انتخاب‌شده از بیرون برنامه (id = -1): رمزگشایی در حافظه، تشخیص قالب
+     * واقعی (VCF/CSV/JSON) و رفتن به مرحلهٔ انتخاب مخاطبین.
+     * در حالت گذرواژه، بایت‌های فایل تا رمزگشایی موفق نگه داشته می‌شوند تا با رمز نادرست
+     * بتوان دوباره تلاش کرد؛ در حالت «کلید دستگاه» رمزی پرسیده نمی‌شود.
+     */
+    private fun openExternalEncrypted(info: BackupInfo, bytes: ByteArray, password: String?) {
+        val text = when (info.encryption) {
+            EncryptionType.PASSWORD -> BackupCrypto.decryptPassword(bytes, password ?: "")
+            else -> BackupCrypto.decryptDeviceKey(bytes)
+        }
+        if (text == null) {
+            toast(if (info.encryption == EncryptionType.PASSWORD) R.string.wrong_password else R.string.enc_device_unavailable)
+            return
+        }
+        val format = com.contax.app.data.backup.ContactCodec.detectFormat(text) ?: BackupFormat.VCF
+        pendingFileBytes.value = null
+        loadPreview(info.copy(format = format), password)
     }
 
     fun restoreFile(uri: Uri) {
@@ -179,7 +201,16 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
                 loadPreview(info, null)
             } else {
                 val info = BackupInfo(-1, name, null, uri.toString(), BackupFormat.VCF, BackupDestination.SAF, enc, 0.0, 0, false, System.currentTimeMillis())
-                restoreStep.value = RestoreStep.Password(info)
+                if (enc == EncryptionType.PASSWORD) {
+                    // بایت‌های فایل رمزشده را برای مرحلهٔ بعدی نگه می‌داریم: submitPassword
+                    // آن‌ها را رمزگشایی می‌کند تا قالب واقعی (VCF/CSV/JSON) تشخیص داده شود.
+                    // (قبلاً این مقدار ست نمی‌شد و بازیابی فایل رمزشدهٔ خارجی با «خطای درون‌ریزی» شکست می‌خورد)
+                    pendingFileBytes.value = bytes
+                    restoreStep.value = RestoreStep.Password(info)
+                } else {
+                    // «کلید دستگاه» رمز ندارد؛ بدون پنجرهٔ رمز، همان‌جا رمزگشایی می‌شود
+                    openExternalEncrypted(info, bytes, null)
+                }
             }
         }
     }
@@ -200,6 +231,8 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
                 onFailure = {
                     when (it.message) {
                         "bad_password" -> toast(R.string.wrong_password)
+                        // بکاپ «کلید دستگاه» ساخته‌شده روی گوشی دیگر روی این گوشی باز نمی‌شود
+                        "decrypt_failed" -> toast(R.string.enc_device_unavailable)
                         else -> toast(R.string.import_failed)
                     }
                 }
@@ -225,17 +258,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
                     toast(R.string.import_failed)
                     return@launch
                 }
-                val text = when (info.encryption) {
-                    EncryptionType.PASSWORD -> BackupCrypto.decryptPassword(bytes, pw)
-                    else -> BackupCrypto.decryptDeviceKey(bytes)
-                }
-                if (text == null) {
-                    toast(R.string.wrong_password)
-                    return@launch
-                }
-                val format = com.contax.app.data.backup.ContactCodec.detectFormat(text) ?: BackupFormat.VCF
-                pendingFileBytes.value = null
-                loadPreview(info.copy(format = format), pw)
+                openExternalEncrypted(info, bytes, pw)
             } else {
                 loadPreview(info, pw)
             }
@@ -298,7 +321,8 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun compareFor(info: BackupInfo) {
         viewModelScope.launch {
-            if (info.encrypted) {
+            // فقط بکاپ‌های رمزشده با «گذرواژه» به مرحلهٔ ورود رمز می‌روند
+            if (info.encryption == EncryptionType.PASSWORD) {
                 pendingCompareInfo.value = info
                 comparePasswordMode.value = true
                 restoreStep.value = RestoreStep.Password(info)
@@ -314,6 +338,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
             onFailure = {
                 when (it.message) {
                     "bad_password" -> toast(R.string.wrong_password)
+                    "decrypt_failed" -> toast(R.string.enc_device_unavailable)
                     else -> toast(R.string.fail_error)
                 }
             }

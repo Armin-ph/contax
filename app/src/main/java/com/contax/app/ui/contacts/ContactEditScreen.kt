@@ -21,8 +21,10 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -36,8 +38,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,7 +62,9 @@ import com.contax.app.data.model.ParsedContact
 import com.contax.app.data.model.PhoneEntry
 import com.contax.app.data.model.PhoneLabel
 import com.contax.app.ui.common.ContactAvatar
+import com.contax.app.ui.common.GlassIconButton
 import com.contax.app.ui.common.SectionHeader
+import com.contax.app.ui.common.WaveHeader
 import com.contax.app.ui.common.showToast
 import com.contax.app.ui.common.sourceLabel
 import kotlinx.coroutines.launch
@@ -181,23 +183,19 @@ fun ContactEditScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            title = {
-                Text(
-                    stringResource(if (contactId == null) R.string.new_contact else R.string.edit_contact),
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            navigationIcon = {
-                IconButton(onClick = onDone) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_cancel))
-                }
-            },
+        WaveHeader(
+            title = stringResource(if (contactId == null) R.string.new_contact else R.string.edit_contact),
+            icon = if (contactId == null) Icons.Rounded.PersonAdd else Icons.Rounded.Edit,
+            onBack = onDone,
+            backContentDescription = stringResource(R.string.action_cancel),
             actions = {
-                IconButton(onClick = { save() }) {
-                    Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.action_save))
-                }
+                Spacer(Modifier.width(8.dp))
+                GlassIconButton(
+                    onClick = { save() },
+                    icon = Icons.Rounded.Check,
+                    contentDescription = stringResource(R.string.action_save),
+                    onGradient = true
+                )
             }
         )
 

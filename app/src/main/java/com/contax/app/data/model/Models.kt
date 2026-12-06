@@ -121,6 +121,8 @@ data class SettingsData(
     val scheduleMode: ScheduleMode = ScheduleMode.OFF,
     val scheduleHour: Int = 9,
     val autoFormat: BackupFormat = BackupFormat.VCF,
+    /** امکان انتخاب «کلید دستگاه» هنگام ساخت بکاپ؛ چنین بکاپی فقط روی همین گوشی باز می‌شود */
+    val deviceKeyEnabled: Boolean = true,
     val lastAutoBackupAt: Long? = null
 )
 

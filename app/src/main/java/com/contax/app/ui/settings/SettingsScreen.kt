@@ -3,6 +3,7 @@ package com.contax.app.ui.settings
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,17 +26,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.CurrencyBitcoin
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Payment
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.material3.AlertDialog
@@ -45,7 +51,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,8 +61,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -83,8 +86,11 @@ import com.contax.app.MainViewModel
 import com.contax.app.R
 import com.contax.app.UpdateCheckState
 import com.contax.app.data.model.ThemeMode
-import com.contax.app.ui.common.SectionHeader
+import com.contax.app.ui.common.CardHeader
+import com.contax.app.ui.common.PillChip
 import com.contax.app.ui.common.showToast
+import com.contax.app.ui.common.WaveHeader
+import com.contax.app.ui.theme.isAppDark
 import com.contax.app.util.AppInfo
 import com.contax.app.util.Fa
 
@@ -128,16 +134,10 @@ fun SettingsScreen(vm: MainViewModel) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            title = { Text(stringResource(R.string.settings_title), fontWeight = FontWeight.Bold) },
-            actions = {
-                Icon(
-                    Icons.Rounded.Info, contentDescription = null,
-                    modifier = Modifier.padding(end = 16.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
+        WaveHeader(
+            title = stringResource(R.string.settings_title),
+            subtitle = stringResource(R.string.settings_subtitle),
+            icon = Icons.Rounded.Settings
         )
 
         Column(
@@ -149,40 +149,52 @@ fun SettingsScreen(vm: MainViewModel) {
             Spacer(Modifier.height(12.dp))
 
             // ── Appearance & language ──
-            SectionHeader(stringResource(R.string.appearance))
+            Spacer(Modifier.height(8.dp))
             Card(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                elevation = CardDefaults.cardElevation(defaultElevation = if (isAppDark()) 0.dp else 3.dp),
+                border = if (isAppDark()) BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)) else null
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Rounded.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                        Text(stringResource(R.string.language), fontWeight = FontWeight.Bold)
-                    }
+                    CardHeader(Icons.Rounded.Palette, stringResource(R.string.appearance))
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        stringResource(R.string.language),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
+                        PillChip(
                             selected = settings.language == "fa",
                             onClick = { vm.setLanguage("fa") },
-                            label = { Text("فارسی") }
+                            label = "فارسی",
+                            modifier = Modifier.weight(1f)
                         )
-                        FilterChip(
+                        PillChip(
                             selected = settings.language == "en",
                             onClick = { vm.setLanguage("en") },
-                            label = { Text("English") }
+                            label = "English",
+                            modifier = Modifier.weight(1f)
                         )
                     }
-                    Text(stringResource(R.string.theme), fontWeight = FontWeight.Bold)
+                    Text(
+                        stringResource(R.string.theme),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
-                            ThemeMode.SYSTEM to stringResource(R.string.theme_system),
-                            ThemeMode.LIGHT to stringResource(R.string.theme_light),
-                            ThemeMode.DARK to stringResource(R.string.theme_dark)
-                        ).forEach { (mode, label) ->
-                            FilterChip(
+                            Triple(ThemeMode.SYSTEM, stringResource(R.string.theme_system), Icons.Rounded.BrightnessAuto),
+                            Triple(ThemeMode.LIGHT, stringResource(R.string.theme_light), Icons.Rounded.LightMode),
+                            Triple(ThemeMode.DARK, stringResource(R.string.theme_dark), Icons.Rounded.DarkMode)
+                        ).forEach { (mode, label, icon) ->
+                            PillChip(
                                 selected = settings.theme == mode,
                                 onClick = { vm.setTheme(mode) },
-                                label = { Text(label) }
+                                label = label,
+                                modifier = Modifier.weight(1f),
+                                leadingIcon = icon
                             )
                         }
                     }
@@ -190,13 +202,15 @@ fun SettingsScreen(vm: MainViewModel) {
             }
 
             // ── Security ──
-            SectionHeader(stringResource(R.string.security))
+            Spacer(Modifier.height(8.dp))
             Card(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                elevation = CardDefaults.cardElevation(defaultElevation = if (isAppDark()) 0.dp else 3.dp),
+                border = if (isAppDark()) BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)) else null
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CardHeader(Icons.Rounded.Security, stringResource(R.string.security))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Rounded.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                         Column(Modifier.weight(1f)) {
@@ -265,12 +279,42 @@ fun SettingsScreen(vm: MainViewModel) {
                 }
             }
 
-            // ── About ──
-            SectionHeader(stringResource(R.string.about))
+            // ── Backups ──
+            Spacer(Modifier.height(8.dp))
             Card(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                elevation = CardDefaults.cardElevation(defaultElevation = if (isAppDark()) 0.dp else 3.dp),
+                border = if (isAppDark()) BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)) else null
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    CardHeader(Icons.Rounded.Key, stringResource(R.string.backup_settings))
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.Key, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.device_key_encryption), fontWeight = FontWeight.Bold)
+                            Text(
+                                stringResource(R.string.device_key_encryption_sub),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = settings.deviceKeyEnabled,
+                            onCheckedChange = { vm.setDeviceKeyEnabled(it) }
+                        )
+                    }
+                }
+            }
+
+            // ── About ──
+            Spacer(Modifier.height(8.dp))
+            Card(
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (isAppDark()) 0.dp else 3.dp),
+                border = if (isAppDark()) BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)) else null
             ) {
                 Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Image(

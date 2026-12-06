@@ -3,12 +3,17 @@ package com.contax.app.ui.contacts
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,10 +23,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FilterList
@@ -31,23 +36,19 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -57,9 +58,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.contax.app.R
@@ -68,15 +71,22 @@ import com.contax.app.data.model.ContactSource
 import com.contax.app.ui.common.ConfirmDialog
 import com.contax.app.ui.common.ContactAvatar
 import com.contax.app.ui.common.EmptyState
+import com.contax.app.ui.common.GlassIconButton
+import com.contax.app.ui.common.GradientFab
+import com.contax.app.ui.common.PillChip
 import com.contax.app.ui.common.RadioRow
+import com.contax.app.ui.common.SoftHeader
 import com.contax.app.ui.common.SourceBadge
 import com.contax.app.ui.common.showToast
 import com.contax.app.ui.common.sourceLabel
+import com.contax.app.ui.theme.headerGradient
+import com.contax.app.ui.theme.isAppDark
+import com.contax.app.ui.theme.softTopGradient
 import com.contax.app.util.Fa
 import com.contax.app.util.PhoneNormalizer
 import com.contax.app.util.formatPhone
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ContactsScreen(
     onOpen: (Long) -> Unit,
@@ -100,37 +110,50 @@ fun ContactsScreen(
 
     LaunchedEffect(Unit) { vm.refresh() }
 
+    // ── صفحهٔ درخواست مجوز ──
     if (!ui.hasPermission && !ui.loading) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(softTopGradient())
+                .padding(32.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Icon(
-                Icons.Rounded.Shield, contentDescription = null,
-                modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Spacer(Modifier.height(16.dp))
-            Text(
-                stringResource(R.string.perm_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.perm_text),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(20.dp))
-            TextButton(
-                onClick = {
-                    permLauncher.launch(
-                        arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS)
-                    )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    Modifier.size(96.dp).background(headerGradient(), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.Shield, contentDescription = null, tint = Color.White, modifier = Modifier.size(44.dp))
                 }
-            ) { Text(stringResource(R.string.perm_grant), fontWeight = FontWeight.Bold) }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    stringResource(R.string.perm_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    stringResource(R.string.perm_text),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = {
+                        permLauncher.launch(
+                            arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS)
+                        )
+                    },
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text(stringResource(R.string.perm_grant), fontWeight = FontWeight.Bold)
+                }
+            }
         }
         return
     }
@@ -155,38 +178,75 @@ fun ContactsScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        // insetها داخل سربرگ اعمال می‌شوند تا گرادیان نرم پشت نوار وضعیت برود
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-                title = {
-                    if (ui.selectionMode) {
-                        Text(Fa.str(stringResource(R.string.selected_count, ui.selected.size)), fontWeight = FontWeight.Bold)
-                    } else {
-                        Text(stringResource(R.string.contacts_title), fontWeight = FontWeight.Bold)
+            Column(Modifier.fillMaxWidth().background(softTopGradient())) {
+                if (ui.selectionMode) {
+                    SoftHeader(title = Fa.str(stringResource(R.string.selected_count, ui.selected.size))) {
+                        GlassIconButton(
+                            onClick = { vm.selectAllVisible(filtered.map { it.id }) },
+                            icon = Icons.Rounded.SelectAll,
+                            contentDescription = stringResource(R.string.action_select_all)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        GlassIconButton(
+                            onClick = { vm.clearSelection() },
+                            icon = Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.action_cancel)
+                        )
                     }
-                },
-                actions = {
-                    if (ui.selectionMode) {
-                        IconButton(onClick = { vm.selectAllVisible(filtered.map { it.id }) }) {
-                            Icon(Icons.Rounded.SelectAll, contentDescription = stringResource(R.string.action_select_all))
-                        }
-                        IconButton(onClick = { vm.clearSelection() }) {
-                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_cancel))
-                        }
-                    } else {
-                        IconButton(onClick = { showSearch = !showSearch }) {
-                            Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.search_hint))
-                        }
-                        IconButton(onClick = { vm.refresh() }) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.action_refresh))
-                        }
+                } else {
+                    SoftHeader(
+                        title = stringResource(R.string.contacts_title),
+                        subtitle = stringResource(R.string.contacts_subtitle)
+                    ) {
+                        GlassIconButton(
+                            onClick = { showSearch = !showSearch },
+                            icon = Icons.Rounded.Search,
+                            contentDescription = stringResource(R.string.search_hint)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        GlassIconButton(
+                            onClick = { vm.refresh() },
+                            icon = Icons.Rounded.Refresh,
+                            contentDescription = stringResource(R.string.action_refresh)
+                        )
                     }
                 }
-            )
+
+                // ── تب‌های شناور منبع (دستگاه / سیم‌کارت / حساب‌ها) ──
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        PillChip(
+                            selected = ui.filter == null,
+                            onClick = { vm.setFilter(null) },
+                            label = stringResource(R.string.filter_all),
+                            leadingIcon = Icons.Rounded.FilterList
+                        )
+                    }
+                    items(ui.sources) { src ->
+                        PillChip(
+                            selected = ui.filter == src,
+                            onClick = { vm.setFilter(if (ui.filter == src) null else src) },
+                            label = sourceLabel(src)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+            }
         },
         bottomBar = {
             if (ui.selectionMode) {
-                Surface(shadowElevation = 12.dp, color = MaterialTheme.colorScheme.surface) {
+                Surface(
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 12.dp
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly
@@ -213,9 +273,7 @@ fun ContactsScreen(
         },
         floatingActionButton = {
             if (!ui.selectionMode) {
-                FloatingActionButton(onClick = onAdd, containerColor = MaterialTheme.colorScheme.primary) {
-                    Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.new_contact))
-                }
+                GradientFab(onClick = onAdd, contentDescription = stringResource(R.string.new_contact))
             }
         }
     ) { pad ->
@@ -228,30 +286,14 @@ fun ContactsScreen(
                     placeholder = { Text(stringResource(R.string.search_hint)) },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp)
+                    shape = RoundedCornerShape(18.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent
+                    )
                 )
-            }
-
-            // Source filter chips
-            LazyRow(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                item {
-                    FilterChip(
-                        selected = ui.filter == null,
-                        onClick = { vm.setFilter(null) },
-                        label = { Text(stringResource(R.string.filter_all)) },
-                        leadingIcon = { Icon(Icons.Rounded.FilterList, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                    )
-                }
-                items(ui.sources) { src ->
-                    FilterChip(
-                        selected = ui.filter == src,
-                        onClick = { vm.setFilter(if (ui.filter == src) null else src) },
-                        label = { Text(sourceLabel(src)) }
-                    )
-                }
             }
 
             Row(
@@ -279,7 +321,7 @@ fun ContactsScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(filtered, key = { it.id }) { contact ->
@@ -293,7 +335,7 @@ fun ContactsScreen(
                             onLongClick = { vm.enterSelection(contact.id) }
                         )
                     }
-                    item { Spacer(Modifier.height(64.dp)) }
+                    item { Spacer(Modifier.height(84.dp)) }
                 }
             }
         }
@@ -344,41 +386,55 @@ private fun ContactCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
+    val dark = isAppDark()
     Card(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = if (dark) 0.dp else 3.dp),
+        border = if (dark) BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)) else null
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .padding(horizontal = 12.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (selectionMode) {
                 Checkbox(checked = selected, onCheckedChange = { onClick() })
                 Spacer(Modifier.width(4.dp))
             }
-            ContactAvatar(contact.displayName, contact.avatarColor, size = 46.dp, photoBytes = contact.photoBytes)
+            ContactAvatar(contact.displayName, contact.avatarColor, size = 48.dp, photoBytes = contact.photoBytes)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     contact.displayName,
                     style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
                 )
                 contact.primaryPhone?.let {
-                    Text(
-                        formatPhone(it),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.Call,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            formatPhone(it),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SourceBadge(contact.source)
                 if (contact.phones.size > 1) {
                     Text(

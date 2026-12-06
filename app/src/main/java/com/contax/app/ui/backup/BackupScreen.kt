@@ -50,8 +50,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -79,6 +77,7 @@ import com.contax.app.data.model.ScheduleMode
 import com.contax.app.ui.common.ConfirmDialog
 import com.contax.app.ui.common.RadioRow
 import com.contax.app.ui.common.SectionHeader
+import com.contax.app.ui.common.WaveHeader
 import com.contax.app.ui.common.showToast
 import com.contax.app.ui.common.sourceLabel
 import com.contax.app.util.Fa
@@ -118,16 +117,10 @@ fun BackupScreen(vm: BackupViewModel = viewModel()) {
     ) { uri -> if (uri != null) vm.restoreFile(uri) }
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            title = { Text(stringResource(R.string.backup_title), fontWeight = FontWeight.Bold) },
-            actions = {
-                Icon(
-                    Icons.Rounded.CloudUpload, contentDescription = null,
-                    modifier = Modifier.padding(end = 16.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
+        WaveHeader(
+            title = stringResource(R.string.backup_title),
+            subtitle = Fa.num(contactCount) + " " + stringResource(R.string.contacts_count_label),
+            icon = Icons.Rounded.CloudUpload
         )
 
         Column(
@@ -149,7 +142,7 @@ fun BackupScreen(vm: BackupViewModel = viewModel()) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(
                             Modifier.size(44.dp).background(
-                                if (last != null) Color(0xFFE8F5E9) else MaterialTheme.colorScheme.surfaceVariant,
+                                if (last != null) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                                 CircleShape
                             ),
                             contentAlignment = Alignment.Center
@@ -157,7 +150,7 @@ fun BackupScreen(vm: BackupViewModel = viewModel()) {
                             Icon(
                                 if (last != null) Icons.Rounded.Shield else Icons.Rounded.Info,
                                 contentDescription = null,
-                                tint = if (last != null) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = if (last != null) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Column(Modifier.weight(1f)) {
@@ -304,6 +297,7 @@ fun BackupScreen(vm: BackupViewModel = viewModel()) {
     if (create.open) {
         CreateBackupDialog(
             ui = create,
+            deviceKeyEnabled = settings.deviceKeyEnabled,
             onUpdate = { vm.updateCreate(it) },
             onDismiss = { vm.dismissCreate() },
             onConfirmInternal = { vm.createBackup(null) },
@@ -359,13 +353,13 @@ private fun HistoryRow(
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(34.dp).background(Color(0xFFE8F5E9), CircleShape),
+                Modifier.size(34.dp).background(MaterialTheme.colorScheme.tertiaryContainer, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     if (info.isAuto) Icons.Rounded.Schedule else Icons.Rounded.CheckCircle,
                     contentDescription = null,
-                    tint = Color(0xFF2E7D32),
+                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -411,7 +405,8 @@ private fun HistoryRow(
                             Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(10.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer)
                                 Text(
-                                    stringResource(R.string.enc_password),
+                                    // برچسب درست بسته به نوع رمزگذاری: «کلید دستگاه» یا «گذرواژه»
+                                    stringResource(if (info.encryption == EncryptionType.DEVICE_KEY) R.string.enc_device else R.string.enc_password),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
@@ -438,6 +433,7 @@ private fun HistoryRow(
 @Composable
 private fun CreateBackupDialog(
     ui: BackupViewModel.CreateUi,
+    deviceKeyEnabled: Boolean,
     onUpdate: (f: (BackupViewModel.CreateUi) -> BackupViewModel.CreateUi) -> Unit,
     onDismiss: () -> Unit,
     onConfirmInternal: () -> Unit,
@@ -469,11 +465,14 @@ private fun CreateBackupDialog(
                 )
                 Text(stringResource(R.string.encryption), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
+                    // «کلید دستگاه» فقط وقتی در تنظیمات فعال باشد ارائه می‌شود
+                    // (چنین بکاپی فقط روی همین گوشی باز می‌شود)
+                    val encOptions = listOf(
                         EncryptionType.NONE to stringResource(R.string.enc_none),
                         EncryptionType.DEVICE_KEY to stringResource(R.string.enc_device),
                         EncryptionType.PASSWORD to stringResource(R.string.enc_password)
-                    ).forEach { (enc, label) ->
+                    ).filter { deviceKeyEnabled || it.first != EncryptionType.DEVICE_KEY }
+                    encOptions.forEach { (enc, label) ->
                         FilterChip(
                             selected = ui.encryption == enc,
                             onClick = { onUpdate { it.copy(encryption = enc) } },
@@ -494,7 +493,7 @@ private fun CreateBackupDialog(
                 }
                 if (ui.encryption == EncryptionType.DEVICE_KEY) {
                     Text(
-                        stringResource(R.string.enc_device) + " — Android Keystore",
+                        stringResource(R.string.enc_device_warning),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -643,7 +642,7 @@ private fun RestoreDialog(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(
                             Icons.Rounded.CheckCircle, contentDescription = null,
-                            tint = Color(0xFF2E7D32), modifier = Modifier.size(48.dp).align(Alignment.CenterHorizontally)
+                            tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(48.dp).align(Alignment.CenterHorizontally)
                         )
                         Text(
                             stringResource(R.string.restore_done, step.result.added, step.result.skipped),

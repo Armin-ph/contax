@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MoveUp
 import androidx.compose.material.icons.rounded.Note
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
@@ -41,8 +42,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,7 +64,9 @@ import com.contax.app.data.model.EmailLabel
 import com.contax.app.data.model.PhoneLabel
 import com.contax.app.ui.common.ConfirmDialog
 import com.contax.app.ui.common.ContactAvatar
+import com.contax.app.ui.common.GlassIconButton
 import com.contax.app.ui.common.SourceBadge
+import com.contax.app.ui.common.WaveHeader
 import com.contax.app.ui.common.showToast
 import com.contax.app.util.formatPhone
 import kotlinx.coroutines.launch
@@ -105,18 +106,20 @@ fun ContactDetailScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            title = { Text(stringResource(R.string.contacts_title), fontWeight = FontWeight.Bold) },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_cancel))
-                }
-            },
+        WaveHeader(
+            title = stringResource(R.string.contacts_title),
+            subtitle = c.displayName,
+            icon = Icons.Rounded.Person,
+            onBack = onBack,
+            backContentDescription = stringResource(R.string.action_cancel),
             actions = {
-                IconButton(onClick = { showDelete = true }) {
-                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
-                }
+                Spacer(Modifier.width(8.dp))
+                GlassIconButton(
+                    onClick = { showDelete = true },
+                    icon = Icons.Rounded.Delete,
+                    contentDescription = stringResource(R.string.action_delete),
+                    onGradient = true
+                )
             }
         )
 
