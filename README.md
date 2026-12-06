@@ -59,25 +59,11 @@
 - رمزگذاری فایل بکاپ + مجوزها با توضیح شفاف؛ هیچ داده‌ای از دستگاه شما خارج نمی‌شود
 - **آپدیت‌چکر داخلی**: با انتشار نسخه جدید، پاپ‌آپی با لیست تغییرات نمایش داده می‌شود و می‌توانید همان‌جا آپدیت کنید
 
----
 
-## 🖼 تصاویر برنامه
-
-<p align="center">
-  <img src="docs/screenshots/contacts.png" width="200" alt="مخاطبین"/>
-  <img src="docs/screenshots/detail.png" width="200" alt="جزئیات مخاطب"/>
-  <img src="docs/screenshots/backup.png" width="200" alt="بکاپ"/>
-  <img src="docs/screenshots/tools.png" width="200" alt="ابزارها"/>
-</p>
-
----
 
 ## ⬇️ دانلود
 
 آخرین نسخه از بخش [Releases](https://github.com/YOUR_GITHUB_USERNAME/Contax/releases) گیت‌هاب قابل دریافت است.
-
----
-
 
 ---
 
