@@ -28,6 +28,7 @@ class ContactsViewModel(app: Application) : AndroidViewModel(app) {
         val sources: List<ContactSource> = listOf(ContactSource.Device),
         val query: String = "",
         val filter: ContactSource? = null,
+        val favoritesOnly: Boolean = false,
         val selectionMode: Boolean = false,
         val selected: Set<Long> = emptySet()
     )
@@ -70,6 +71,9 @@ class ContactsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setQuery(q: String) = _ui.update { it.copy(query = q) }
     fun setFilter(s: ContactSource?) = _ui.update { it.copy(filter = s) }
+
+    /** فیلتر «علاقه‌مندی‌ها» — با فیلتر منبع و جستجو ترکیب می‌شود */
+    fun setFavoritesOnly(b: Boolean) = _ui.update { it.copy(favoritesOnly = b) }
 
     fun enterSelection(id: Long) = _ui.update { it.copy(selectionMode = true, selected = setOf(id)) }
 

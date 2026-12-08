@@ -1,6 +1,8 @@
 package com.contax.app.util
 
+import android.os.Build
 import com.contax.app.BuildConfig
+import java.net.URLEncoder
 
 /** اطلاعات یک ولت کریپتو برای نمایش در پنجره حمایت مالی */
 data class CryptoWallet(val label: String, val address: String)
@@ -49,4 +51,22 @@ object AppInfo {
 
     val latestReleaseApiUrl: String
         get() = "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases/latest"
+
+    /**
+     * لینک فرم «گزارش مشکل» در گیت‌هاب؛ هنگام کلیک ساخته می‌شود تا اطلاعات
+     * دستگاه (مدل، نسخهٔ اندروید، نسخهٔ برنامه) با URL-Encoding درست به فرم
+     * اضافه شوند. قالب bug_report.yml فیلدهای device و android-version دارد و
+     * عنوان پیش‌فرضش «[BUG] » است؛ نسخهٔ برنامه فیلد جدا ندارد و در title و body می‌آید.
+     */
+    fun bugReportUrl(): String {
+        val device = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
+        val android = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
+        val title = "[BUG] $device - $android - Contax $versionName"
+        val body = "Device: $device\nAndroid: $android\nApp version: $versionName\n\n"
+        return "https://github.com/Armin-ph/contax/issues/new?template=bug_report.yml" +
+            "&title=" + URLEncoder.encode(title, "UTF-8") +
+            "&body=" + URLEncoder.encode(body, "UTF-8") +
+            "&device=" + URLEncoder.encode(device, "UTF-8") +
+            "&android-version=" + URLEncoder.encode(android, "UTF-8")
+    }
 }

@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.CurrencyBitcoin
@@ -360,6 +361,13 @@ fun SettingsScreen(vm: MainViewModel) {
                         title = stringResource(R.string.telegram_link),
                         subtitle = AppInfo.TELEGRAM_URL.removePrefix("https://"),
                         onClick = { openLink(context, AppInfo.TELEGRAM_URL) }
+                    )
+                    // گزارش مشکل — فرم گیت‌هاب با اطلاعات خودکار دستگاه
+                    AboutLinkRow(
+                        icon = { Icon(Icons.Rounded.BugReport, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) },
+                        title = stringResource(R.string.report_bug),
+                        subtitle = stringResource(R.string.report_bug_sub),
+                        onClick = { openLink(context, AppInfo.bugReportUrl()) }
                     )
 
                     Spacer(Modifier.height(4.dp))

@@ -162,15 +162,15 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
      * بتوان دوباره تلاش کرد؛ در حالت «کلید دستگاه» رمزی پرسیده نمی‌شود.
      */
     private fun openExternalEncrypted(info: BackupInfo, bytes: ByteArray, password: String?) {
-        val text = when (info.encryption) {
-            EncryptionType.PASSWORD -> BackupCrypto.decryptPassword(bytes, password ?: "")
-            else -> BackupCrypto.decryptDeviceKey(bytes)
+        val payload = when (info.encryption) {
+            EncryptionType.PASSWORD -> BackupCrypto.decryptPasswordBytes(bytes, password ?: "")
+            else -> BackupCrypto.decryptDeviceKeyBytes(bytes)
         }
-        if (text == null) {
+        if (payload == null) {
             toast(if (info.encryption == EncryptionType.PASSWORD) R.string.wrong_password else R.string.enc_device_unavailable)
             return
         }
-        val format = com.contax.app.data.backup.ContactCodec.detectFormat(text) ?: BackupFormat.VCF
+        val format = com.contax.app.data.backup.ContactCodec.detectFormatBytes(payload) ?: BackupFormat.VCF
         pendingFileBytes.value = null
         loadPreview(info.copy(format = format), password)
     }
@@ -192,7 +192,8 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
             }
             val name = uri.lastPathSegment ?: "backup-file"
             if (enc == EncryptionType.NONE) {
-                val format = com.contax.app.data.backup.ContactCodec.detectFormat(String(bytes, Charsets.UTF_8))
+                // تشخیص از روی بایت‌ها: فایل‌های XLSX باینری‌اند و نباید به رشته تبدیل شوند
+                val format = com.contax.app.data.backup.ContactCodec.detectFormatBytes(bytes)
                 if (format == null) {
                     toast(R.string.import_failed)
                     return@launch

@@ -1,5 +1,6 @@
 package com.contax.app.data.backup
 
+import android.util.Xml
 import com.contax.app.data.model.BackupFormat
 import com.contax.app.data.model.EmailEntry
 import com.contax.app.data.model.EmailLabel
@@ -8,7 +9,13 @@ import com.contax.app.data.model.PhoneEntry
 import com.contax.app.data.model.PhoneLabel
 import org.json.JSONArray
 import org.json.JSONObject
+import org.xmlpull.v1.XmlPullParser
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.util.Base64
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 /**
  * VCF / CSV / JSON encode & decode for contacts.
@@ -27,6 +34,17 @@ object ContactCodec {
         BackupFormat.VCF -> encodeVcf(contacts)
         BackupFormat.CSV -> encodeCsv(contacts)
         BackupFormat.JSON -> encodeJson(contacts)
+        // XLSX باینری است و باید از encodeBytes استفاده شود
+        BackupFormat.XLSX -> error("XLSX is binary — use encodeBytes()")
+    }
+
+    /**
+     * بار مفصل بکاپ به‌صورت بایت: برای VCF/CSV/JSON همان متن UTF-8 و برای
+     * XLSX فایل باینری Excel. رمزگذاری و نوشتن فایل همیشه روی همین بایت‌ها انجام می‌شود.
+     */
+    fun encodeBytes(contacts: List<ParsedContact>, format: BackupFormat): ByteArray = when (format) {
+        BackupFormat.XLSX -> encodeXlsx(contacts)
+        else -> encode(contacts, format).toByteArray(Charsets.UTF_8)
     }
 
     private fun esc(s: String) = s.replace("\\", "\\\\")
@@ -131,6 +149,22 @@ object ContactCodec {
         BackupFormat.VCF -> decodeVcf(text)
         BackupFormat.CSV -> decodeCsv(text)
         BackupFormat.JSON -> decodeJson(text)
+        // XLSX باینری است و باید از decodeBytes استفاده شود
+        BackupFormat.XLSX -> error("XLSX is binary — use decodeBytes()")
+    }
+
+    /** تشخیص قالب از روی بایت‌های خام (XLSX با امضای ZIP «PK» شناخته می‌شود) */
+    fun detectFormatBytes(bytes: ByteArray): BackupFormat? {
+        if (bytes.size >= 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte() &&
+            bytes[2] == 3.toByte() && bytes[3] == 4.toByte()
+        ) return BackupFormat.XLSX
+        return detectFormat(String(bytes, Charsets.UTF_8))
+    }
+
+    /** رمزگشایی بکاپ از روی بایت‌ها (پشتیبانی XLSX) */
+    fun decodeBytes(bytes: ByteArray, format: BackupFormat): List<ParsedContact> = when (format) {
+        BackupFormat.XLSX -> decodeXlsx(bytes)
+        else -> decode(String(bytes, Charsets.UTF_8), format)
     }
 
     private data class Prop(val name: String, val params: List<String>, val value: String)
@@ -413,5 +447,333 @@ object ContactCodec {
         out
     } catch (t: Throwable) {
         emptyList()
+    }
+
+    // ───────────────── XLSX (Excel) ─────────────────
+
+    /** سربرگ فارسی ستون‌های اکسل (ترتیب همان ترتیب CSV است) */
+    private val XlsxHeaders = arrayOf(
+        "نام", "نام خانوادگی", "نام نمایشی", "شماره‌ها", "ایمیل‌ها",
+        "سازمان", "آدرس", "یادداشت", "منبع"
+    )
+
+    private fun xmlEsc(s: String): String = buildString {
+        for (ch in s) when (ch) {
+            '&' -> append("&amp;")
+            '<' -> append("&lt;")
+            '>' -> append("&gt;")
+            '\r' -> {} // در XML 1.0 مجاز نیست؛ مثل CSV حذف می‌شود
+            else -> append(ch)
+        }
+    }
+
+    /** شمارهٔ ستون (۰-مبنا) → حرف ستون اکسل (A, B, …) */
+    private fun xlsxColName(i: Int): String {
+        var n = i
+        val sb = StringBuilder()
+        while (n >= 0) {
+            sb.insert(0, 'A' + n % 26)
+            n = n / 26 - 1
+        }
+        return sb.toString()
+    }
+
+    /** حرف‌های ابتدای مرجع سلول (مثل «BC12») → شمارهٔ ستون (۰-مبنا) */
+    private fun xlsxColIndex(ref: String): Int {
+        var n = 0
+        for (ch in ref) {
+            if (ch.isDigit()) break
+            n = n * 26 + (ch.uppercaseChar() - 'A' + 1)
+        }
+        return n - 1
+    }
+
+    /**
+     * ساخت فایل Excel (xlsx) بدون کتابخانهٔ خارجی: یک بستهٔ ZIP استاندارد با
+     * XMLهای OOXML — قابل باز شدن در Excel / Google Sheets / LibreOffice.
+     * متن‌ها به‌صورت inlineStr نوشته می‌شوند (بدون sharedStrings) و سربرگ بولد است.
+     * عکس مخاطب در اکسل جایی ندارد (مثل CSV حذف می‌شود).
+     */
+    private fun encodeXlsx(list: List<ParsedContact>): ByteArray {
+        val rows = ArrayList<List<String>>(list.size + 1)
+        rows.add(XlsxHeaders.toList())
+        for (c in list) {
+            rows.add(
+                listOf(
+                    c.firstName, c.lastName, c.displayName,
+                    c.phones.joinToString(";") { "${it.number}|${it.label.name.lowercase()}" },
+                    c.emails.joinToString(";") { "${it.email}|${it.label.name.lowercase()}" },
+                    c.organization ?: "", c.address ?: "", c.note ?: "", c.sourceTag ?: "device"
+                )
+            )
+        }
+
+        val sheet = buildString {
+            append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n")
+            append("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">")
+            append("<cols>")
+            append("<col min=\"1\" max=\"3\" width=\"20\" customWidth=\"1\"/>")
+            append("<col min=\"4\" max=\"5\" width=\"32\" customWidth=\"1\"/>")
+            append("<col min=\"6\" max=\"9\" width=\"24\" customWidth=\"1\"/>")
+            append("</cols>")
+            append("<sheetData>")
+            rows.forEachIndexed { r, row ->
+                append("<row r=\"").append(r + 1).append("\">")
+                row.forEachIndexed { cIdx, value ->
+                    append("<c r=\"").append(xlsxColName(cIdx)).append(r + 1).append("\"")
+                    if (r == 0) append(" s=\"1\"") // سلول‌های سربرگ بولد
+                    append(" t=\"inlineStr\"><is><t xml:space=\"preserve\">")
+                    append(xmlEsc(value))
+                    append("</t></is></c>")
+                }
+                append("</row>")
+            }
+            append("</sheetData></worksheet>")
+        }.toByteArray(Charsets.UTF_8)
+
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            fun entry(name: String, content: String) {
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(content.toByteArray(Charsets.UTF_8))
+                zip.closeEntry()
+            }
+            entry(
+                "[Content_Types].xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n" +
+                    "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
+                    "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
+                    "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
+                    "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>" +
+                    "<Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>" +
+                    "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>" +
+                    "</Types>"
+            )
+            entry(
+                "_rels/.rels",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n" +
+                    "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+                    "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/>" +
+                    "</Relationships>"
+            )
+            entry(
+                "xl/workbook.xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n" +
+                    "<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" " +
+                    "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">" +
+                    "<sheets><sheet name=\"مخاطبین\" sheetId=\"1\" r:id=\"rId1\"/></sheets>" +
+                    "</workbook>"
+            )
+            entry(
+                "xl/_rels/workbook.xml.rels",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n" +
+                    "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+                    "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/>" +
+                    "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>" +
+                    "</Relationships>"
+            )
+            entry(
+                "xl/styles.xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n" +
+                    "<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">" +
+                    "<fonts count=\"2\">" +
+                    "<font><sz val=\"11\"/><name val=\"Calibri\"/></font>" +
+                    "<font><b/><sz val=\"11\"/><name val=\"Calibri\"/></font>" +
+                    "</fonts>" +
+                    "<fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill></fills>" +
+                    "<borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>" +
+                    "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>" +
+                    "<cellXfs count=\"2\">" +
+                    "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>" +
+                    "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/>" +
+                    "</cellXfs>" +
+                    "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>" +
+                    "</styleSheet>"
+            )
+            zip.putNextEntry(ZipEntry("xl/worksheets/sheet1.xml"))
+            zip.write(sheet)
+            zip.closeEntry()
+        }
+        return out.toByteArray()
+    }
+
+    /**
+     * خواندن فایل xlsx: بایت‌ها → ZIP → شیت اول (هر دو حالت sharedStrings و inlineStr).
+     * فایل‌های ساخته‌شده توسط خود برنامه و فایل‌های Excel/Google Sheets (با sharedStrings) پشتیبانی می‌شوند.
+     */
+    private fun decodeXlsx(bytes: ByteArray): List<ParsedContact> = try {
+        val entries = HashMap<String, ByteArray>()
+        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+            var e = zip.nextEntry
+            while (e != null) {
+                if (!e.isDirectory) entries[e.name.lowercase()] = zip.readBytes()
+                e = zip.nextEntry
+            }
+        }
+        val shared = entries["xl/sharedstrings.xml"]?.let { parseSharedStrings(it) } ?: emptyList()
+        val sheetKey = entries.keys
+            .filter { it.startsWith("xl/worksheets/") && it.endsWith(".xml") }
+            .sorted()
+            .firstOrNull()
+        val sheet = sheetKey?.let { entries[it] } ?: return emptyList()
+        contactsFromSheetRows(sheetRows(sheet, shared))
+    } catch (t: Throwable) {
+        emptyList()
+    }
+
+    /** sharedStrings.xml → فهرست رشته‌ها (rich text هم پشتیبانی می‌شود) */
+    private fun parseSharedStrings(bytes: ByteArray): List<String> {
+        val out = ArrayList<String>()
+        try {
+            val p = newPullParser(bytes)
+            var inSi = false
+            var inT = false
+            val sb = StringBuilder()
+            var ev = p.eventType
+            while (ev != XmlPullParser.END_DOCUMENT) {
+                when (ev) {
+                    XmlPullParser.START_TAG -> when (p.name) {
+                        "si" -> { inSi = true; sb.clear() }
+                        "t" -> if (inSi) inT = true
+                    }
+                    XmlPullParser.TEXT -> if (inSi && inT) sb.append(p.text)
+                    XmlPullParser.END_TAG -> when (p.name) {
+                        "t" -> inT = false
+                        "si" -> { out.add(sb.toString()); inSi = false }
+                    }
+                }
+                ev = p.next()
+            }
+        } catch (t: Throwable) { /* خوانده‌شده تا اینجا کافی است */ }
+        return out
+    }
+
+    /** شیت → ردیف‌ها؛ هر ردیف نقشهٔ «شمارهٔ ستون → متن» است */
+    private fun sheetRows(bytes: ByteArray, shared: List<String>): List<Map<Int, String>> {
+        val rows = ArrayList<Map<Int, String>>()
+        try {
+            val p = newPullParser(bytes)
+            var current: LinkedHashMap<Int, String>? = null
+            var cellCol = -1
+            var cellType: String? = null
+            var capture = false
+            val sb = StringBuilder()
+            var ev = p.eventType
+            while (ev != XmlPullParser.END_DOCUMENT) {
+                when (ev) {
+                    XmlPullParser.START_TAG -> when (p.name) {
+                        "row" -> current = LinkedHashMap()
+                        "c" -> {
+                            val r = p.getAttributeValue(null, "r")
+                            // اگر مرجع سلول نبود، ترتیب ظاهری ملاک است
+                            cellCol = if (r == null) (current?.size ?: 0) else xlsxColIndex(r)
+                            cellType = p.getAttributeValue(null, "t")
+                            sb.clear()
+                        }
+                        "v", "t" -> capture = current != null
+                    }
+                    XmlPullParser.TEXT -> if (capture) sb.append(p.text)
+                    XmlPullParser.END_TAG -> when (p.name) {
+                        "v", "t" -> capture = false
+                        "c" -> {
+                            val row = current
+                            if (row != null) {
+                                val raw = sb.toString()
+                                // t="s" یعنی اندیس داخل sharedStrings
+                                val value = if (cellType == "s") {
+                                    shared.getOrNull(raw.trim().toIntOrNull() ?: -1) ?: ""
+                                } else raw
+                                if (value.isNotBlank() && cellCol >= 0) row[cellCol] = value
+                            }
+                            cellType = null
+                        }
+                        "row" -> {
+                            current?.let { rows.add(it) }
+                            current = null
+                        }
+                    }
+                }
+                ev = p.next()
+            }
+        } catch (t: Throwable) { /* خوانده‌شده تا اینجا کافی است */ }
+        return rows
+    }
+
+    private fun newPullParser(bytes: ByteArray): XmlPullParser {
+        val p = Xml.newPullParser()
+        p.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
+        p.setInput(ByteArrayInputStream(bytes), Charsets.UTF_8.name())
+        return p
+    }
+
+    /** تبدیل ردیف‌های شیت به مخاطبین — سربرگ فارسی یا انگلیسی (مثل CSV) پذیرفته می‌شود */
+    private fun contactsFromSheetRows(rows: List<Map<Int, String>>): List<ParsedContact> {
+        if (rows.isEmpty()) return emptyList()
+        val alias = mapOf(
+            "نام" to "firstname", "firstname" to "firstname", "first name" to "firstname",
+            "نام خانوادگی" to "lastname", "lastname" to "lastname", "last name" to "lastname",
+            "نام نمایشی" to "displayname", "displayname" to "displayname", "display name" to "displayname",
+            "شماره‌ها" to "phones", "شماره" to "phones", "تلفن‌ها" to "phones", "تلفن" to "phones",
+            "phones" to "phones", "phone" to "phones", "phone numbers" to "phones",
+            "ایمیل‌ها" to "emails", "ایمیل" to "emails", "emails" to "emails", "email" to "emails",
+            "سازمان" to "organization", "organization" to "organization", "شرکت" to "organization", "org" to "organization",
+            "آدرس" to "address", "address" to "address",
+            "یادداشت" to "note", "note" to "note", "notes" to "note",
+            "منبع" to "source", "source" to "source"
+        )
+        val fieldToCol = HashMap<String, Int>()
+        for ((col, title) in rows[0]) {
+            val f = alias[title.trim().lowercase()] ?: continue
+            if (f !in fieldToCol) fieldToCol[f] = col
+        }
+        fun field(row: Map<Int, String>, name: String): String = fieldToCol[name]?.let { row[it] } ?: ""
+
+        val out = ArrayList<ParsedContact>()
+        for (row in rows.drop(1)) {
+            if (row.values.all { it.isBlank() }) continue
+            val phones = ArrayList<PhoneEntry>()
+            for (item in field(row, "phones").split(';')) {
+                if (item.isBlank()) continue
+                val seg = item.split('|')
+                val number = seg.getOrNull(0)?.trim() ?: ""
+                if (number.isBlank()) continue
+                val label = when (seg.getOrNull(1)?.trim()?.lowercase()) {
+                    "home" -> PhoneLabel.HOME
+                    "work" -> PhoneLabel.WORK
+                    "other" -> PhoneLabel.OTHER
+                    else -> PhoneLabel.MOBILE
+                }
+                phones.add(PhoneEntry(number = number, label = label))
+            }
+            val emails = ArrayList<EmailEntry>()
+            for (item in field(row, "emails").split(';')) {
+                if (item.isBlank()) continue
+                val seg = item.split('|')
+                val email = seg.getOrNull(0)?.trim() ?: ""
+                if (email.isBlank()) continue
+                val label = when (seg.getOrNull(1)?.trim()?.lowercase()) {
+                    "work" -> EmailLabel.WORK
+                    "other" -> EmailLabel.OTHER
+                    else -> EmailLabel.HOME
+                }
+                emails.add(EmailEntry(email = email, label = label))
+            }
+            val first = field(row, "firstname")
+            val last = field(row, "lastname")
+            val display = field(row, "displayname").ifBlank {
+                listOf(first, last).filter { it.isNotBlank() }.joinToString(" ").ifBlank { phones.firstOrNull()?.number ?: "?" }
+            }
+            out.add(
+                ParsedContact(
+                    firstName = first, lastName = last, displayName = display,
+                    phones = phones, emails = emails,
+                    address = field(row, "address").takeIf { it.isNotBlank() },
+                    note = field(row, "note").takeIf { it.isNotBlank() },
+                    organization = field(row, "organization").takeIf { it.isNotBlank() },
+                    sourceTag = field(row, "source").takeIf { it.isNotBlank() }
+                )
+            )
+        }
+        return out
     }
 }

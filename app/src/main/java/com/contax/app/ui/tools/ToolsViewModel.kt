@@ -113,19 +113,18 @@ class ToolsViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 val header = if (bytes.size >= 6) String(bytes, 0, 6, Charsets.UTF_8) else ""
-                val text: String? = if (header.startsWith(com.contax.app.data.backup.BackupCrypto.MAGIC)) {
-                    null // encrypted backups must be restored from the Backup tab
-                } else String(bytes, Charsets.UTF_8)
-                if (text == null) {
+                if (header.startsWith(com.contax.app.data.backup.BackupCrypto.MAGIC)) {
+                    // بکاپ‌های رمزشده باید از تب بکاپ بازیابی شوند
                     toast(R.string.import_failed)
                     return@launch
                 }
-                val format = ContactCodec.detectFormat(text)
+                // تشخیص از روی بایت‌ها: فایل‌های Excel باینری‌اند
+                val format = ContactCodec.detectFormatBytes(bytes)
                 if (format == null) {
                     toast(R.string.import_failed)
                     return@launch
                 }
-                val parsed = ContactCodec.decode(text, format)
+                val parsed = ContactCodec.decodeBytes(bytes, format)
                 var added = 0
                 for (pc in parsed) {
                     val r = repo.insert(pc, ContactSource.Device)

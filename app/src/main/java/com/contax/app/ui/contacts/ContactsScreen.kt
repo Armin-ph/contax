@@ -163,17 +163,18 @@ fun ContactsScreen(
     var moveDialog by remember { mutableStateOf(false) }
     var copyDialog by remember { mutableStateOf(false) }
 
-    val filtered = remember(ui.contacts, ui.query, ui.filter) {
+    val filtered = remember(ui.contacts, ui.query, ui.filter, ui.favoritesOnly) {
         val q = ui.query.trim()
         val qNorm = PhoneNormalizer.normalize(q)
         ui.contacts.filter { c ->
             val srcOk = ui.filter == null || c.source == ui.filter
+            val favOk = !ui.favoritesOnly || c.isFavorite
             val qOk = q.isBlank() ||
                 c.displayName.contains(q, ignoreCase = true) ||
                 c.phones.any { it.number.contains(q) || (qNorm.isNotBlank() && PhoneNormalizer.normalize(it.number).contains(qNorm)) } ||
                 c.emails.any { it.email.contains(q, ignoreCase = true) } ||
                 (c.organization?.contains(q, ignoreCase = true) == true)
-            srcOk && qOk
+            srcOk && favOk && qOk
         }
     }
 
@@ -227,6 +228,15 @@ fun ContactsScreen(
                             onClick = { vm.setFilter(null) },
                             label = stringResource(R.string.filter_all),
                             leadingIcon = Icons.Rounded.FilterList
+                        )
+                    }
+                    // فیلتر علاقه‌مندی‌ها (با فیلتر منبع ترکیب می‌شود)
+                    item {
+                        PillChip(
+                            selected = ui.favoritesOnly,
+                            onClick = { vm.setFavoritesOnly(!ui.favoritesOnly) },
+                            label = stringResource(R.string.favorite),
+                            leadingIcon = Icons.Rounded.Star
                         )
                     }
                     items(ui.sources) { src ->
@@ -314,10 +324,17 @@ fun ContactsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) { CircularProgressIndicator() }
             } else if (filtered.isEmpty()) {
-                EmptyState(
-                    title = stringResource(R.string.empty_contacts),
-                    subtitle = stringResource(R.string.empty_contacts_sub)
-                )
+                if (ui.favoritesOnly) {
+                    EmptyState(
+                        title = stringResource(R.string.empty_favorites),
+                        subtitle = stringResource(R.string.empty_favorites_sub)
+                    )
+                } else {
+                    EmptyState(
+                        title = stringResource(R.string.empty_contacts),
+                        subtitle = stringResource(R.string.empty_contacts_sub)
+                    )
+                }
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),

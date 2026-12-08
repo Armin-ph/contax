@@ -53,11 +53,12 @@ class BackupRepository(private val context: Context) {
             if (list.isEmpty()) return@withContext Result.failure(IllegalStateException("no_contacts"))
 
             val plain = list.map { it.toParsed() }
-            val text = ContactCodec.encode(plain, req.format)
+            // XLSX باینری است؛ بار مفصل همیشه بایت است (VCF/CSV/JSON = متن UTF-8)
+            val payload = ContactCodec.encodeBytes(plain, req.format)
             val bytes: ByteArray = when (req.encryption) {
-                EncryptionType.NONE -> text.toByteArray(Charsets.UTF_8)
-                EncryptionType.PASSWORD -> BackupCrypto.encryptPassword(text, req.password ?: "")
-                EncryptionType.DEVICE_KEY -> BackupCrypto.encryptDeviceKey(text)
+                EncryptionType.NONE -> payload
+                EncryptionType.PASSWORD -> BackupCrypto.encryptPasswordBytes(payload, req.password ?: "")
+                EncryptionType.DEVICE_KEY -> BackupCrypto.encryptDeviceKeyBytes(payload)
             }
 
             val ts = System.currentTimeMillis()
@@ -178,7 +179,8 @@ class BackupRepository(private val context: Context) {
         }
     }
 
-    private fun decryptText(info: BackupInfo, bytes: ByteArray, password: String?): Result<String> {
+    /** رمزگشایی بکاپ به بایت‌های خام (متن UTF-8 یا فایل باینری XLSX) */
+    private fun decryptPayload(info: BackupInfo, bytes: ByteArray, password: String?): Result<ByteArray> {
         val header = if (bytes.size >= 5) String(bytes, 0, 5, Charsets.UTF_8) else ""
         val encryption = when {
             info.encryption != EncryptionType.NONE -> info.encryption
@@ -187,17 +189,17 @@ class BackupRepository(private val context: Context) {
             else -> EncryptionType.NONE
         }
         return when (encryption) {
-            EncryptionType.NONE -> Result.success(String(bytes, Charsets.UTF_8))
+            EncryptionType.NONE -> Result.success(bytes)
             EncryptionType.PASSWORD -> {
                 val pw = password ?: return Result.failure(IllegalStateException("password_required"))
-                val text = BackupCrypto.decryptPassword(bytes, pw)
+                val payload = BackupCrypto.decryptPasswordBytes(bytes, pw)
                     ?: return Result.failure(IllegalStateException("bad_password"))
-                Result.success(text)
+                Result.success(payload)
             }
             EncryptionType.DEVICE_KEY -> {
-                val text = BackupCrypto.decryptDeviceKey(bytes)
+                val payload = BackupCrypto.decryptDeviceKeyBytes(bytes)
                     ?: return Result.failure(IllegalStateException("decrypt_failed"))
-                Result.success(text)
+                Result.success(payload)
             }
         }
     }
@@ -205,8 +207,8 @@ class BackupRepository(private val context: Context) {
     suspend fun preview(info: BackupInfo, password: String?): Result<List<ParsedContact>> = withContext(Dispatchers.IO) {
         try {
             val bytes = readFile(info) ?: return@withContext Result.failure(IllegalStateException("file_missing"))
-            val text = decryptText(info, bytes, password).getOrThrow()
-            Result.success(ContactCodec.decode(text, info.format))
+            val payload = decryptPayload(info, bytes, password).getOrThrow()
+            Result.success(ContactCodec.decodeBytes(payload, info.format))
         } catch (t: Throwable) {
             Result.failure(t)
         }

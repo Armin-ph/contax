@@ -32,17 +32,24 @@ object BackupCrypto {
 
     // ── password-based ──
 
-    fun encryptPassword(plain: String, password: String): ByteArray {
+    fun encryptPassword(plain: String, password: String): ByteArray =
+        encryptPasswordBytes(plain.toByteArray(Charsets.UTF_8), password)
+
+    /** رمزگذاری روی بایت‌های خام (مثلاً فایل باینری XLSX) */
+    fun encryptPasswordBytes(plain: ByteArray, password: String): ByteArray {
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
         val key = SecretKeySpec(pbkdf2(password, salt), "AES")
         val iv = ByteArray(12).also { SecureRandom().nextBytes(it) }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv))
-        val ct = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+        val ct = cipher.doFinal(plain)
         return MAGIC.toByteArray(Charsets.UTF_8) + salt + iv + ct
     }
 
-    fun decryptPassword(data: ByteArray, password: String): String? {
+    fun decryptPassword(data: ByteArray, password: String): String? =
+        decryptPasswordBytes(data, password)?.let { String(it, Charsets.UTF_8) }
+
+    fun decryptPasswordBytes(data: ByteArray, password: String): ByteArray? {
         return try {
             if (data.size < 33 || String(data, 0, MAGIC.length, Charsets.UTF_8) != MAGIC) {
                 null
@@ -53,7 +60,7 @@ object BackupCrypto {
                 val key = SecretKeySpec(pbkdf2(password, salt), "AES")
                 val cipher = Cipher.getInstance("AES/GCM/NoPadding")
                 cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
-                String(cipher.doFinal(ct), Charsets.UTF_8)
+                cipher.doFinal(ct)
             }
         } catch (t: Throwable) {
             null
@@ -76,18 +83,25 @@ object BackupCrypto {
         return gen.generateKey()
     }
 
-    fun encryptDeviceKey(plain: String): ByteArray = try {
+    fun encryptDeviceKey(plain: String): ByteArray =
+        encryptDeviceKeyBytes(plain.toByteArray(Charsets.UTF_8))
+
+    /** رمزگذاری با کلید Keystore روی بایت‌های خام (مثلاً فایل باینری XLSX) */
+    fun encryptDeviceKeyBytes(plain: ByteArray): ByteArray = try {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, keystoreKey())
         val iv = cipher.iv
-        val ct = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+        val ct = cipher.doFinal(plain)
         val header = (MAGIC + "K").toByteArray(Charsets.UTF_8)
         header + iv + ct
     } catch (t: Throwable) {
         throw IllegalStateException("keystore_encrypt_failed", t)
     }
 
-    fun decryptDeviceKey(data: ByteArray): String? {
+    fun decryptDeviceKey(data: ByteArray): String? =
+        decryptDeviceKeyBytes(data)?.let { String(it, Charsets.UTF_8) }
+
+    fun decryptDeviceKeyBytes(data: ByteArray): ByteArray? {
         return try {
             val headerLen = MAGIC.length + 1
             if (data.size < headerLen + 12 || String(data, 0, headerLen, Charsets.UTF_8) != MAGIC + "K") {
@@ -97,7 +111,7 @@ object BackupCrypto {
                 val ct = data.copyOfRange(headerLen + 12, data.size)
                 val cipher = Cipher.getInstance("AES/GCM/NoPadding")
                 cipher.init(Cipher.DECRYPT_MODE, keystoreKey(), GCMParameterSpec(128, iv))
-                String(cipher.doFinal(ct), Charsets.UTF_8)
+                cipher.doFinal(ct)
             }
         } catch (t: Throwable) {
             null

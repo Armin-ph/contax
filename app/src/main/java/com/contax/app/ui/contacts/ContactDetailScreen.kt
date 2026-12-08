@@ -140,17 +140,23 @@ fun ContactDetailScreen(
                     Text(c.displayName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     SourceBadge(c.source)
                 }
-                IconButton(onClick = {
-                    scope.launch {
-                        repo.setFavorite(c.id, !c.isFavorite)
-                        refresh()
+                // ستارهٔ علاقه‌مندی: مخاطبین سیم‌کارت STARRED ندارند (ذخیره نمی‌شود)
+                // و ستاره برای آن‌ها نمایش داده نمی‌شود؛ شکست ذخیره هم پیام روشن دارد.
+                if (c.source !is ContactSource.Sim) {
+                    IconButton(onClick = {
+                        scope.launch {
+                            repo.setFavorite(c.id, !c.isFavorite).fold(
+                                onSuccess = { refresh() },
+                                onFailure = { showToast(context, context.getString(R.string.favorite_failed)) }
+                            )
+                        }
+                    }) {
+                        Icon(
+                            Icons.Rounded.Star,
+                            contentDescription = stringResource(R.string.favorite),
+                            tint = if (c.isFavorite) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline
+                        )
                     }
-                }) {
-                    Icon(
-                        Icons.Rounded.Star,
-                        contentDescription = stringResource(R.string.favorite),
-                        tint = if (c.isFavorite) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline
-                    )
                 }
             }
 

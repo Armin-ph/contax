@@ -81,6 +81,9 @@
     <string name="copy_to">Copy to…</string>
     <string name="move_to">Move to…</string>
     <string name="favorite">Favorite</string>
+    <string name="favorite_failed">Could not save the favorite</string>
+    <string name="empty_favorites">No favorites yet</string>
+    <string name="empty_favorites_sub">Open a contact page and tap the star to add it to favorites</string>
 
     <string name="backup_title">Backup &amp; Restore</string>
     <string name="last_backup_status">Last backup status</string>
@@ -161,7 +164,7 @@
     <string name="merge_done">Merged</string>
     <string name="merge_partial">Merge incomplete; some duplicates could not be deleted (usually SIM contacts)</string>
     <string name="import_title">Import contacts</string>
-    <string name="import_pick">Pick a file (VCF / CSV / JSON)</string>
+    <string name="import_pick">Pick a file (VCF / CSV / JSON / Excel)</string>
     <string name="import_done">%d contacts imported</string>
     <string name="import_failed">Failed to read the file</string>
 
@@ -199,6 +202,8 @@
     <string name="website">Website</string>
     <string name="github_link">GitHub</string>
     <string name="telegram_link">Telegram channel</string>
+    <string name="report_bug">Report a bug</string>
+    <string name="report_bug_sub">Device model, Android version and app version are filled in automatically</string>
     <string name="donate">Support the developer</string>
     <string name="pay_rial">Pay with Rial</string>
     <string name="pay_crypto">Pay with Crypto</string>

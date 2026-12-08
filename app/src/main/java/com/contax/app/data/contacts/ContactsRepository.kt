@@ -546,9 +546,14 @@ class ContactsRepository(private val context: Context) {
         try {
             if (id < 0) return@withContext Result.failure(IllegalStateException("not_supported"))
             val cv = ContentValues().apply { put(Contacts.STARRED, if (fav) 1 else 0) }
-            cr.update(ContentUris.withAppendedId(Contacts.CONTENT_URI, id), cv, null, null)
-            invalidateCache()
-            Result.success(Unit)
+            // اگر هیچ ردیفی تغییر نکرد، واقعاً ذخیره نشده است — به‌جای موفقیت دروغین، شکست می‌دهیم
+            val rows = cr.update(ContentUris.withAppendedId(Contacts.CONTENT_URI, id), cv, null, null)
+            if (rows > 0) {
+                invalidateCache()
+                Result.success(Unit)
+            } else {
+                Result.failure(IllegalStateException("fav_failed"))
+            }
         } catch (t: Throwable) {
             Result.failure(t)
         }

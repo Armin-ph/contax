@@ -81,6 +81,9 @@
     <string name="copy_to">کپی به…</string>
     <string name="move_to">انتقال به…</string>
     <string name="favorite">علاقه‌مندی</string>
+    <string name="favorite_failed">ثبت علاقه‌مندی ممکن نشد</string>
+    <string name="empty_favorites">هنوز علاقه‌مندی‌ای ندارید</string>
+    <string name="empty_favorites_sub">در صفحهٔ هر مخاطب روی ستاره بزنید تا به علاقه‌مندی‌ها اضافه شود</string>
 
     <string name="backup_title">بکاپ و بازیابی</string>
     <string name="last_backup_status">آخرین وضعیت بکاپ</string>
@@ -161,7 +164,7 @@
     <string name="merge_done">ادغام انجام شد</string>
     <string name="merge_partial">ادغام ناقص ماند؛ حذف برخی مخاطبین تکراری ممکن نشد (معمولاً مخاطب سیم‌کارت)</string>
     <string name="import_title">درون‌ریزی مخاطبین</string>
-    <string name="import_pick">انتخاب فایل (VCF / CSV / JSON)</string>
+    <string name="import_pick">انتخاب فایل (VCF / CSV / JSON / Excel)</string>
     <string name="import_done">%d مخاطب افزوده شد</string>
     <string name="import_failed">خواندن فایل ناموفق بود</string>
 
@@ -199,6 +202,8 @@
     <string name="website">سایت</string>
     <string name="github_link">گیت‌هاب</string>
     <string name="telegram_link">کانال تلگرام</string>
+    <string name="report_bug">گزارش مشکل</string>
+    <string name="report_bug_sub">اطلاعات دستگاه، اندروید و نسخهٔ برنامه به‌صورت خودکار وارد می‌شود</string>
     <string name="donate">حمایت مالی</string>
     <string name="pay_rial">پرداخت با ریال</string>
     <string name="pay_crypto">پرداخت با کریپتو</string>

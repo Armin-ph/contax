@@ -51,7 +51,8 @@ data class Contact(
 // ─── Backup models ───
 
 enum class BackupFormat(val ext: String, val mime: String) {
-    VCF("vcf", "text/vcard"), CSV("csv", "text/csv"), JSON("json", "application/json")
+    VCF("vcf", "text/vcard"), CSV("csv", "text/csv"), JSON("json", "application/json"),
+    XLSX("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 }
 
 enum class BackupDestination { INTERNAL, SAF }
