@@ -43,5 +43,16 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- ذخیره‌سازی زبان انتخاب‌شدهٔ کاربر در اندروید ۱۲ و پایین‌تر
+             (پشتیبان رسمی AppCompat برای per-app locales زیر API 33) -->
+        <service
+            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data
+                android:name="autoStoreLocales"
+                android:value="true" />
+        </service>
     </application>
 </manifest>

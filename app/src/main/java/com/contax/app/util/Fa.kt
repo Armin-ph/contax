@@ -1,23 +1,26 @@
 package com.contax.app.util
 
 import android.content.res.Configuration
+import android.text.format.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
 /**
- * دیجیت فارسی — آگاه از زبان برنامه (Locale-aware).
+ * دیجیت فارسی/عربی — آگاه از زبان برنامه (Locale-aware).
  *
- * فقط در زبان فارسی، اعداد لاتین به رقم‌های فارسی تبدیل می‌شوند.
- * در زبان انگلیسی، همان اعداد لاتین بدون تغییر برگردانده می‌شوند.
+ * در زبان فارسی اعداد لاتین به رقم‌های فارسی (۰-۹) و در زبان عربی به رقم‌های
+ * عربی‌هندی (٠-٩) تبدیل می‌شوند. در بقیهٔ زبان‌ها (انگلیسی، اسپانیایی، فرانسوی،
+ * آلمانی، پرتغالی، ژاپنی، چینی و روسی) همان اعداد لاتین بدون تغییر می‌مانند.
  */
 object Fa {
     private val FA_DIGITS = charArrayOf('۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹')
+    private val AR_DIGITS = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩')
 
     /** زبان جاری برنامه — پیش‌فرض فارسی */
     @Volatile
-    private var localeLanguage: String = "fa"
+    private var appLanguage: AppLanguage = AppLanguage.FA
 
     /**
      * همگام‌سازی زبان برنامه با کانفیگ اکتیویتی.
@@ -25,28 +28,44 @@ object Fa {
      * با تغییر زبان، اکتیویتی ساخته از نو می‌شود و این تابع دوباره اجرا می‌شود.
      */
     fun syncLocale(configuration: Configuration) {
-        val lang = configuration.locales.get(0)?.language?.lowercase()
-        localeLanguage = if (lang == "en") "en" else "fa"
+        appLanguage = AppLanguage.fromConfiguration(configuration)
     }
 
-    /**
-     * همگام‌سازی زبان برنامه از لوکیل اعمال‌شده در AppCompat
-     * (منبع معتبر per-app locale؛ فقط «fa» یا «en» پشتیبانی می‌شود).
-     */
+    /** همگام‌سازی زبان برنامه از لوکیل اعمال‌شده در AppCompat (منبع معتبر per-app locale) */
     fun syncLanguage(languageTag: String?) {
-        val lang = languageTag?.substringBefore('-')?.lowercase()
-        localeLanguage = if (lang == "en") "en" else "fa"
+        appLanguage = AppLanguage.fromTag(languageTag)
     }
 
-    /** آیا زبان فعلی برنامه فارسی است؟ */
-    val isPersian: Boolean
-        get() = localeLanguage.startsWith("fa")
+    /** زبان جاری برنامه */
+    val currentLanguage: AppLanguage
+        get() = appLanguage
 
-    fun str(s: String): String {
-        if (!isPersian) return s
+    /** Locale جاری برای قالب‌بندی تاریخ و عدد */
+    val currentLocale: Locale
+        get() = appLanguage.locale
+
+    /** آیا زبان فعلی برنامه فارسی است؟ (تقویم جلالی و ارقام فارسی) */
+    val isPersian: Boolean
+        get() = appLanguage == AppLanguage.FA
+
+    /** آیا زبان فعلی برنامه عربی است؟ (ارقام عربی‌هندی) */
+    val isArabic: Boolean
+        get() = appLanguage == AppLanguage.AR
+
+    /** آیا زبان فعلی راست‌به‌چپ است؟ (فارسی و عربی) */
+    val isRtl: Boolean
+        get() = appLanguage == AppLanguage.FA || appLanguage == AppLanguage.AR
+
+    private fun mapDigits(s: String, digits: CharArray): String {
         return buildString {
-            for (c in s) append(if (c in '0'..'9') FA_DIGITS[c - '0'] else c)
+            for (c in s) append(if (c in '0'..'9') digits[c - '0'] else c)
         }
+    }
+
+    fun str(s: String): String = when (appLanguage) {
+        AppLanguage.FA -> mapDigits(s, FA_DIGITS)
+        AppLanguage.AR -> mapDigits(s, AR_DIGITS)
+        else -> s
     }
 
     fun num(n: Number): String = str(n.toString())
@@ -105,7 +124,11 @@ private val JALALI_MONTHS = arrayOf(
     "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"
 )
 
-/** فارسی: «۱ فروردین ۱۴۰۴، ۰۹:۳۰» — انگلیسی: «Jan 5, 2025 09:30» */
+/**
+ * تاریخ متناسب با زبان برنامه:
+ * فارسی: «۱ فروردین ۱۴۰۴، ۰۹:۳۰» (تقویم جلالی) — بقیهٔ زبان‌ها: قالب و نام ماهِ
+ * همان زبان با تقویم میلادی (مثلاً «Jan 5, 2025 09:30» در انگلیسی).
+ */
 fun formatJalali(ms: Long, withTime: Boolean = true): String = try {
     if (Fa.isPersian) {
         val j = JalaliDate.fromMillis(ms)
@@ -120,37 +143,43 @@ fun formatJalali(ms: Long, withTime: Boolean = true): String = try {
             Fa.str(base)
         }
     } else {
-        val pattern = if (withTime) "MMM d, yyyy HH:mm" else "MMM d, yyyy"
-        SimpleDateFormat(pattern, Locale.ENGLISH).format(Date(ms))
+        val locale = Fa.currentLocale
+        val skeleton = if (withTime) "yMMMdHm" else "yMMMd"
+        val pattern = DateFormat.getBestDateTimePattern(locale, skeleton)
+        Fa.str(SimpleDateFormat(pattern, locale).format(Date(ms)))
     }
 } catch (t: Throwable) {
     SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault()).format(Date(ms))
 }
 
-/** فارسی: «۱ فروردین» — انگلیسی: «Jan 5» */
+/** فارسی: «۱ فروردین» — بقیهٔ زبان‌ها: «Jan 5» به زبان خودشان */
 fun formatJalaliShort(ms: Long): String = try {
     if (Fa.isPersian) {
         val j = JalaliDate.fromMillis(ms)
         Fa.str("${j.day} ${JALALI_MONTHS[j.month - 1]}")
     } else {
-        SimpleDateFormat("MMM d", Locale.ENGLISH).format(Date(ms))
+        val locale = Fa.currentLocale
+        val pattern = DateFormat.getBestDateTimePattern(locale, "MMMd")
+        Fa.str(SimpleDateFormat(pattern, locale).format(Date(ms)))
     }
 } catch (t: Throwable) {
     SimpleDateFormat("MM/dd", Locale.getDefault()).format(Date(ms))
 }
 
-/** فارسی: «۲ مگابایت» — انگلیسی: «2 MB» */
-fun formatSize(kb: Double): String = if (Fa.isPersian) {
-    when {
-        kb >= 1024 -> "${Fa.str(trim1(kb / 1024))} مگابایت"
-        kb >= 1 -> "${Fa.num(kb.toInt())} کیلوبایت"
-        else -> "${Fa.num((kb * 1024).toInt())} بایت"
+/** فارسی: «۲ مگابایت» — انگلیسی: «2 MB» — فرانسوی: «2 Mo» — روسی: «2 МБ» */
+fun formatSize(kb: Double): String {
+    val (mb, kbUnit, byteUnit) = when (Fa.currentLanguage) {
+        AppLanguage.FA -> Triple("مگابایت", "کیلوبایت", "بایت")
+        AppLanguage.AR -> Triple("ميجابايت", "كيلوبايت", "بايت")
+        AppLanguage.FR -> Triple("Mo", "Ko", "o")
+        AppLanguage.RU -> Triple("МБ", "КБ", "Б")
+        AppLanguage.ES, AppLanguage.DE, AppLanguage.PT_BR,
+        AppLanguage.JA, AppLanguage.ZH_CN, AppLanguage.EN -> Triple("MB", "KB", "B")
     }
-} else {
-    when {
-        kb >= 1024 -> "${trim1(kb / 1024)} MB"
-        kb >= 1 -> "${kb.toInt()} KB"
-        else -> "${(kb * 1024).toInt()} B"
+    return when {
+        kb >= 1024 -> "${Fa.str(trim1(kb / 1024))} $mb"
+        kb >= 1 -> "${Fa.num(kb.toInt())} $kbUnit"
+        else -> "${Fa.num((kb * 1024).toInt())} $byteUnit"
     }
 }
 
@@ -159,26 +188,94 @@ private fun trim1(v: Double): String {
     return if (r == Math.floor(r)) r.toLong().toString() else r.toString()
 }
 
-/** فارسی: «۵ دقیقه پیش» — انگلیسی: «5 min ago» */
+/** «۵ دقیقه پیش» / «5 min ago» / «hace 5 min» — به زبان جاری برنامه */
 fun relativeTime(ms: Long, now: Long = System.currentTimeMillis()): String {
     val diff = now - ms
     val minutes = diff / 60000
-    return if (Fa.isPersian) {
-        when {
+    val l = Fa.currentLanguage
+    val min = { Fa.num(minutes) }
+    val hr = { Fa.num(minutes / 60) }
+    val day = { Fa.num(minutes / 1440) }
+    val mon = { Fa.num(minutes / 43200) }
+    return when (l) {
+        AppLanguage.FA -> when {
             minutes < 1 -> "همین حالا"
-            minutes < 60 -> "${Fa.num(minutes)} دقیقه پیش"
-            minutes < 1440 -> "${Fa.num(minutes / 60)} ساعت پیش"
-            minutes < 43200 -> "${Fa.num(minutes / 1440)} روز پیش"
-            minutes < 525600 -> "${Fa.num(minutes / 43200)} ماه پیش"
+            minutes < 60 -> "${min()} دقیقه پیش"
+            minutes < 1440 -> "${hr()} ساعت پیش"
+            minutes < 43200 -> "${day()} روز پیش"
+            minutes < 525600 -> "${mon()} ماه پیش"
             else -> formatJalali(ms, withTime = false)
         }
-    } else {
-        when {
+        AppLanguage.AR -> when {
+            minutes < 1 -> "الآن"
+            minutes < 60 -> "قبل ${min()} دقيقة"
+            minutes < 1440 -> "قبل ${hr()} ساعة"
+            minutes < 43200 -> "قبل ${day()} يوم"
+            minutes < 525600 -> "قبل ${mon()} شهر"
+            else -> formatJalali(ms, withTime = false)
+        }
+        AppLanguage.ES -> when {
+            minutes < 1 -> "Ahora mismo"
+            minutes < 60 -> "hace ${min()} min"
+            minutes < 1440 -> "hace ${hr()} h"
+            minutes < 43200 -> "hace ${day()} ${if (minutes / 1440 == 1L) "día" else "días"}"
+            minutes < 525600 -> "hace ${mon()} ${if (minutes / 43200 == 1L) "mes" else "meses"}"
+            else -> formatJalali(ms, withTime = false)
+        }
+        AppLanguage.FR -> when {
+            minutes < 1 -> "À l’instant"
+            minutes < 60 -> "il y a ${min()} min"
+            minutes < 1440 -> "il y a ${hr()} h"
+            minutes < 43200 -> "il y a ${day()} ${if (minutes / 1440 == 1L) "jour" else "jours"}"
+            minutes < 525600 -> "il y a ${mon()} mois"
+            else -> formatJalali(ms, withTime = false)
+        }
+        AppLanguage.DE -> when {
+            minutes < 1 -> "Gerade eben"
+            minutes < 60 -> "vor ${min()} Min."
+            minutes < 1440 -> "vor ${hr()} Std."
+            minutes < 43200 -> "vor ${day()} ${if (minutes / 1440 == 1L) "Tag" else "Tagen"}"
+            minutes < 525600 -> "vor ${mon()} ${if (minutes / 43200 == 1L) "Monat" else "Monaten"}"
+            else -> formatJalali(ms, withTime = false)
+        }
+        AppLanguage.PT_BR -> when {
+            minutes < 1 -> "Agora mesmo"
+            minutes < 60 -> "há ${min()} min"
+            minutes < 1440 -> "há ${hr()} h"
+            minutes < 43200 -> "há ${day()} ${if (minutes / 1440 == 1L) "dia" else "dias"}"
+            minutes < 525600 -> "há ${mon()} ${if (minutes / 43200 == 1L) "mês" else "meses"}"
+            else -> formatJalali(ms, withTime = false)
+        }
+        AppLanguage.JA -> when {
+            minutes < 1 -> "たった今"
+            minutes < 60 -> "${min()} 分前"
+            minutes < 1440 -> "${hr()} 時間前"
+            minutes < 43200 -> "${day()} 日前"
+            minutes < 525600 -> "${mon()} か月前"
+            else -> formatJalali(ms, withTime = false)
+        }
+        AppLanguage.ZH_CN -> when {
+            minutes < 1 -> "刚刚"
+            minutes < 60 -> "${min()} 分钟前"
+            minutes < 1440 -> "${hr()} 小时前"
+            minutes < 43200 -> "${day()} 天前"
+            minutes < 525600 -> "${mon()} 个月前"
+            else -> formatJalali(ms, withTime = false)
+        }
+        AppLanguage.RU -> when {
+            minutes < 1 -> "Только что"
+            minutes < 60 -> "${min()} мин назад"
+            minutes < 1440 -> "${hr()} ч назад"
+            minutes < 43200 -> "${day()} дн. назад"
+            minutes < 525600 -> "${mon()} мес. назад"
+            else -> formatJalali(ms, withTime = false)
+        }
+        AppLanguage.EN -> when {
             minutes < 1 -> "Just now"
-            minutes < 60 -> "$minutes min ago"
-            minutes < 1440 -> "${minutes / 60} hr ago"
-            minutes < 43200 -> "${minutes / 1440} days ago"
-            minutes < 525600 -> "${minutes / 43200} months ago"
+            minutes < 60 -> "${min()} min ago"
+            minutes < 1440 -> "${hr()} hr ago"
+            minutes < 43200 -> "${day()} ${if (minutes / 1440 == 1L) "day" else "days"} ago"
+            minutes < 525600 -> "${mon()} ${if (minutes / 43200 == 1L) "month" else "months"} ago"
             else -> formatJalali(ms, withTime = false)
         }
     }
@@ -187,7 +284,7 @@ fun relativeTime(ms: Long, now: Long = System.currentTimeMillis()): String {
 fun initials(name: String): String {
     val parts = name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
     return when (parts.size) {
-        0 -> "؟"
+        0 -> if (Fa.isRtl) "؟" else "?"
         1 -> parts[0].take(1)
         else -> parts[0].take(1) + parts[1].take(1)
     }
@@ -195,9 +292,9 @@ fun initials(name: String): String {
 
 /**
  * نمایش زیبای شماره تلفن.
- * علامت LRM (U+200E) در ابتدا و انتها باعث می‌شود شماره در متن راست‌به‌چپ فارسی،
+ * علامت LRM (U+200E) در ابتدا و انتها باعث می‌شود شماره در متن راست‌به‌چپ،
  * چپ‌به‌راست و بدون جابه‌جایی گروه‌های عددی نمایش داده شود.
- * ارقام فقط در زبان فارسی به‌صورت فارسی نمایش داده می‌شوند.
+ * ارقام فقط در زبان فارسی (فارسی) و عربی (عربی‌هندی) تبدیل می‌شوند.
  */
 fun formatPhone(raw: String): String {
     val digits = buildString {

@@ -28,10 +28,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.CurrencyBitcoin
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Info
@@ -93,6 +95,7 @@ import com.contax.app.ui.common.showToast
 import com.contax.app.ui.common.WaveHeader
 import com.contax.app.ui.theme.isAppDark
 import com.contax.app.util.AppInfo
+import com.contax.app.util.AppLanguage
 import com.contax.app.util.Fa
 
 private fun openLink(context: Context, url: String) {
@@ -115,6 +118,7 @@ fun SettingsScreen(vm: MainViewModel) {
 
     var showPinDialog by remember { mutableStateOf(false) }
     var showCryptoDialog by remember { mutableStateOf(false) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
 
     // بعد از ذخیره PIN چه کاری انجام شود؟
     // NONE = فقط پین ذخیره شود (دکمه «تنظیم رمز»)
@@ -166,18 +170,39 @@ fun SettingsScreen(vm: MainViewModel) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PillChip(
-                            selected = settings.language == "fa",
-                            onClick = { vm.setLanguage("fa") },
-                            label = "فارسی",
-                            modifier = Modifier.weight(1f)
-                        )
-                        PillChip(
-                            selected = settings.language == "en",
-                            onClick = { vm.setLanguage("en") },
-                            label = "English",
-                            modifier = Modifier.weight(1f)
-                        )
+                        // انتخابگر زبان: نام زبان جاری نمایش داده می‌شود و با لمس آن
+                        // فهرست کامل زبان‌ها (هر کدام به زبان خودش) باز می‌شود
+                        Surface(
+                            onClick = { showLanguageDialog = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Language,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    AppLanguage.fromTag(settings.language).nativeName,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Icon(
+                                    Icons.Rounded.ExpandMore,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
                     Text(
                         stringResource(R.string.theme),
@@ -490,6 +515,67 @@ fun SettingsScreen(vm: MainViewModel) {
     if (showCryptoDialog) {
         CryptoDonateDialog(onDismiss = { showCryptoDialog = false })
     }
+
+    if (showLanguageDialog) {
+        LanguagePickerDialog(
+            current = AppLanguage.fromTag(settings.language),
+            onPick = { lang ->
+                showLanguageDialog = false
+                vm.setLanguage(lang.tag)
+            },
+            onDismiss = { showLanguageDialog = false }
+        )
+    }
+}
+
+/** پنجرهٔ انتخاب زبان — هر زبان با نام اصلی خودش نمایش داده می‌شود */
+@Composable
+private fun LanguagePickerDialog(
+    current: AppLanguage,
+    onPick: (AppLanguage) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.language)) },
+        text = {
+            Column(
+                Modifier
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                AppLanguage.entries.forEach { lang ->
+                    val selected = lang == current
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = { onPick(lang) })
+                            .padding(horizontal = 4.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            lang.nativeName,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (selected) {
+                            Icon(
+                                Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
+        }
+    )
 }
 
 /** اقدامی که بلافاصله بعد از ذخیره PIN انجام می‌شود */

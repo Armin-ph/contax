@@ -27,12 +27,12 @@ import com.contax.app.data.model.EmailLabel
 import com.contax.app.data.model.ParsedContact
 import com.contax.app.data.model.PhoneEntry
 import com.contax.app.data.model.PhoneLabel
+import com.contax.app.util.Fa
 import com.contax.app.util.PhoneNormalizer
 import com.contax.app.util.avatarColorIndex
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.Collator
-import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -238,7 +238,8 @@ class ContactsRepository(private val context: Context) {
             for (e in acc.emails) if (b.emails.none { it.email.equals(e.email, true) }) b.emails.add(e)
         }
 
-        val collator = Collator.getInstance(Locale("fa"))
+        // ترتیب الفبایی متناسب با زبان فعلی برنامه (فارسی/عربی/انگلیسی/…)
+        val collator = Collator.getInstance(Fa.currentLocale)
         for ((_, b) in builders) {
             if (b.phones.isEmpty() && b.emails.isEmpty() && b.display.isBlank()) continue
             val display = b.display.ifBlank {
